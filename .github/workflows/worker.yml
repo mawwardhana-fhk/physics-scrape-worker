@@ -8,6 +8,9 @@ on:
         description: 'URL target untuk di-scrape dan dianalisis'
         default: 'https://news.ycombinator.com'
 
+permissions:
+  contents: write
+
 concurrency:
   group: physics-worker-${{ github.ref }}
   cancel-in-progress: true
@@ -18,19 +21,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.ORCHESTRATOR_PAT }}
 
-      - name: Instal uv (Manajer Paket Python Cepat)
+      - name: Instal uv
         uses: astral-sh/setup-uv@v4
 
-      - name: Pasang Dependensi & Browser Playwright Minimal
+      - name: Pasang Dependensi & Browser Playwright
         run: |
-          uv sync
-          uv run playwright install chromium --with-deps
+          uv pip install --system crawl4ai numpy scipy networkx pysindy pandas
+          playwright install chromium --with-deps
 
       - name: Jalankan Pipeline Scraping & Fisika
         env:
           TARGET_URL: ${{ github.event.client_payload.target_url || github.event.inputs.target_url || 'https://news.ycombinator.com' }}
-        run: uv run python engine/pipeline.py
+        run: python engine/pipeline.py
 
       - name: Simpan Dataset ke Repo (Git Scraping)
         run: |
@@ -47,7 +52,8 @@ jobs:
           github-token: ${{ secrets.ORCHESTRATOR_PAT }}
           script: |
             const fs = require('fs');
-            const [owner, repo] = context.payload.client_payload.hub_repo.split('/');
+            const hubRepo = (context.payload.client_payload && context.payload.client_payload.hub_repo) || 'mawwardhana-fhk/ai-skills-hub';
+            const [owner, repo] = hubRepo.split('/');
             const report = fs.readFileSync('output/ews-report.json', 'utf8');
             await github.rest.issues.createComment({
               owner,
