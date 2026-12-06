@@ -1,0 +1,57 @@
+name: Physics Scrape Worker
+on:
+  repository_dispatch:
+    types: [claude-skill-request]
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'URL target untuk di-scrape dan dianalisis'
+        default: 'https://news.ycombinator.com'
+
+concurrency:
+  group: physics-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instal uv (Manajer Paket Python Cepat)
+        uses: astral-sh/setup-uv@v4
+
+      - name: Pasang Dependensi & Browser Playwright Minimal
+        run: |
+          uv sync
+          uv run playwright install chromium --with-deps
+
+      - name: Jalankan Pipeline Scraping & Fisika
+        env:
+          TARGET_URL: ${{ github.event.client_payload.target_url || github.event.inputs.target_url || 'https://news.ycombinator.com' }}
+        run: uv run python engine/pipeline.py
+
+      - name: Simpan Dataset ke Repo (Git Scraping)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add output/ews-report.json
+          git commit -m "chore: update ews-report [skip ci]" || exit 0
+          git push
+
+      - name: Kirim Ringkasan EWS ke Issue #1 ai-skills-hub
+        if: github.event_name == 'repository_dispatch'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.ORCHESTRATOR_PAT }}
+          script: |
+            const fs = require('fs');
+            const [owner, repo] = context.payload.client_payload.hub_repo.split('/');
+            const report = fs.readFileSync('output/ews-report.json', 'utf8');
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: 1,
+              body: `### Laporan Fisika & EWS dari \`${context.repo.repo}\`\n\`\`\`json\n${report}\n\`\`\``
+            });
