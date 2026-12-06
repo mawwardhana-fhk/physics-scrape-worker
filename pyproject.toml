@@ -1,0 +1,12 @@
+[project]
+name = "physics-scrape-worker"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "crawl4ai>=0.4.0",
+    "numpy>=1.26.0",
+    "scipy>=1.13.0",
+    "networkx>=3.3",
+    "pysindy>=1.7.5",
+    "pandas>=2.2.0",
+]
